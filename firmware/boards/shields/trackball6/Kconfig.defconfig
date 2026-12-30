@@ -1,0 +1,6 @@
+if SHIELD_TRACKBALL6
+
+config ZMK_KEYBOARD_NAME
+    default "Trackball6"
+
+endif

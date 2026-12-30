@@ -1,0 +1,25 @@
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        /*          M1          M2          01         02         03         04 */
+        default_layer {
+            bindings = <&mkp LCLK   &mkp RCLK   &mkp MB4   &mkp MB5   &mkp MCLK  &mo 1>;
+        };
+
+        /* 04 を押している間。球はスクロール */
+        scroll_layer {
+            bindings = <&bt BT_SEL 0 &bt BT_SEL 1 &trans   &out OUT_TOG &mo 2    &trans>;
+        };
+
+        /* 04 と 03 を押している間 */
+        setup_layer {
+            bindings = <&bootloader &bt BT_CLR  &none      &none      &trans     &trans>;
+        };
+    };
+};
