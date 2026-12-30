@@ -78,7 +78,8 @@
         spi-max-frequency = <2000000>;
         irq-gpios = <&xiao_d 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
         cpi = <800>;
-        /* 動く向きが違ったら、swap-xy; invert-x; invert-y; をここに足す */
+        /* USB 側を右に置いた時の向き */
+        invert-y;
         evt-type = <INPUT_EV_REL>;
         x-input-code = <INPUT_REL_X>;
         y-input-code = <INPUT_REL_Y>;
