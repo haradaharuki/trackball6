@@ -1,0 +1,14 @@
+build/
+*.uf2
+*.exe
+*.o
+__pycache__/
+node_modules/
+
+# ケースの元データはライセンス上、再配布できない
+*.3mf
+*.stl
+*.step
+*.part.txt
+*.asm.txt
+*.mesh.txt
