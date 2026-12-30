@@ -2,5 +2,3 @@
 include:
   - board: seeeduino_xiao_ble
     shield: trackball6
-  - board: seeeduino_xiao_ble
-    shield: settings_reset

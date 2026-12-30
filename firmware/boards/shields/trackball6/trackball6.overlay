@@ -70,9 +70,6 @@
 &xiao_spi {
     status = "okay";
     compatible = "nordic,nrf-spim";
-    pinctrl-0 = <&spi2_default>;
-    pinctrl-1 = <&spi2_sleep>;
-    pinctrl-names = "default", "sleep";
     cs-gpios = <&xiao_d 9 GPIO_ACTIVE_LOW>;
 
     trackball: trackball@0 {
