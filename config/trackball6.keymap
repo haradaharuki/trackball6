@@ -9,17 +9,25 @@
 
         /*          M1          M2          01         02         03         04 */
         default_layer {
-            bindings = <&mkp LCLK   &mkp RCLK   &mkp MB4   &mkp MB5   &mkp MCLK  &mo 1>;
+            bindings = <&mkp LCLK   &mkp RCLK   &mkp MB4   &mkp MB5   &mkp MCLK  &mo 3>;
         };
 
-        /* 04 を押している間。球はスクロール */
+        /* USB を手前・左に置いた時の向き。ボタンは変えない */
+        usb_front_layer {
+            bindings = <&trans      &trans      &trans     &trans     &trans     &trans>;
+        };
+        usb_left_layer {
+            bindings = <&trans      &trans      &trans     &trans     &trans     &trans>;
+        };
+
+        /* 04 を押している間。球はスクロール。02・M1・03 で、USB が右・手前・左の向きを選ぶ */
         scroll_layer {
-            bindings = <&bt BT_SEL 0 &bt BT_SEL 1 &trans   &out OUT_TOG &mo 2    &trans>;
+            bindings = <&to 1       &bt BT_SEL 1 &mo 4     &to 0      &to 2      &trans>;
         };
 
-        /* 04 と 03 を押している間 */
+        /* 04 と 01 を押している間 */
         setup_layer {
-            bindings = <&bootloader &bt BT_CLR  &none      &none      &trans     &trans>;
+            bindings = <&bootloader &bt BT_CLR  &trans     &out OUT_TOG &bt BT_SEL 0 &trans>;
         };
     };
 };
