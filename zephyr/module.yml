@@ -1,3 +1,5 @@
 build:
+  cmake: firmware
   settings:
     board_root: firmware
+    dts_root: firmware

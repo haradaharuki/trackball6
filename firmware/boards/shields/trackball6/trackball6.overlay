@@ -3,7 +3,6 @@
  *   D0  センサー MOTION   D8  SCLK   D9  NCS   D10 SDIO
  *   D1  M1   D2  M2   D3  01   D4  02   D5  03   D6  04   （もう片方の足は GND）
  */
-#include <dt-bindings/zmk/input_transform.h>
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <input/processors.dtsi>
@@ -34,26 +33,21 @@
         map = <RC(0,0) RC(0,1) RC(0,2) RC(0,3) RC(0,4) RC(0,5)>;
     };
 
+    /* 本体を置く向きに合わせて、90 度ずつ向きを変える */
+    orientation: orientation {
+        compatible = "trackball6,input-processor-orientation";
+        #input-processor-cells = <0>;
+    };
+
     trackball_listener: trackball_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
-
-        /* 本体の向きに合わせる。スクロールにも効くよう、scroller より先に置く */
-        usb_front {
-            layers = <1>;
-            input-processors = <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)>;
-            process-next;
-        };
-        usb_left {
-            layers = <2>;
-            input-processors = <&zip_xy_transform (INPUT_TRANSFORM_X_INVERT | INPUT_TRANSFORM_Y_INVERT)>;
-            process-next;
-        };
+        input-processors = <&orientation>;
 
         /* 04 を押している間は、球でスクロール */
         scroller {
-            layers = <3>;
-            input-processors = <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
+            layers = <1>;
+            input-processors = <&orientation>, <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
         };
     };
 };
