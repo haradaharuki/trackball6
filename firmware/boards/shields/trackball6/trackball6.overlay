@@ -33,14 +33,21 @@
         map = <RC(0,0) RC(0,1) RC(0,2) RC(0,3) RC(0,4) RC(0,5)>;
     };
 
+    /* 本体を置く向きに合わせて、90 度ずつ向きを変える */
+    orientation: orientation {
+        compatible = "trackball6,input-processor-orientation";
+        #input-processor-cells = <0>;
+    };
+
     trackball_listener: trackball_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
+        input-processors = <&orientation>;
 
         /* 04 を押している間は、球でスクロール */
         scroller {
             layers = <1>;
-            input-processors = <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
+            input-processors = <&orientation>, <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
         };
     };
 };
