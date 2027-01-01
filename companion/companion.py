@@ -1,6 +1,7 @@
 """トラックボールの操作を今のアプリに合わせ、どれだけ使ったかを日ごとに数える。
 
     python companion.py           動かし続ける
+    python companion.py stop      止める
     python companion.py report    使った記録を表で出す
 
 記録は、マウスを動かした秒数と押した回数だけ。アプリの名前、場所、文字は残さない。
@@ -18,12 +19,19 @@ from pathlib import Path
 import serial
 from serial.tools import list_ports
 
+from overlay import GESTURE_KEY, Overlay
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "measurements"))
 import record  # noqa: E402  Raw Input の型と関数
 
 HERE = Path(__file__).resolve().parent
 USAGE = Path.home() / ".trackball6" / "usage.json"
 VID, PID = 0x1D50, 0x615E
+WINDOW = "tb6_companion"
+WM_CLOSE = 0x0010
+SCROLL_KEY = 5
+HOLD_SECONDS = 0.5  # 操作キーを押したまま転がさずにいると、図を出す
+DOUBLE_SECONDS = 0.4  # スクロールキーを続けて2回押すと、図を出す
 
 user32, kernel32 = record.user32, record.kernel32
 
@@ -37,6 +45,7 @@ KEYS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B, "tab": 0x09, "ent
 EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E, 0x5B}
 KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP = 1, 2
 MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP = 8, 16
+MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP = 32, 64
 
 
 class KEYBDINPUT(ctypes.Structure):
@@ -70,6 +79,8 @@ def inputs_for(action):
     if action == "translate":
         ctrl = KEYS["ctrl"]
         return [key(ctrl), mouse(MOUSEEVENTF_RIGHTDOWN), mouse(MOUSEEVENTF_RIGHTUP), key(ctrl, up=True)]
+    if action == "middle":
+        return [mouse(MOUSEEVENTF_MIDDLEDOWN), mouse(MOUSEEVENTF_MIDDLEUP)]
     codes = [KEYS[name] for name in action.split("+")]
     return [key(c) for c in codes] + [key(c, up=True) for c in reversed(codes)]
 
@@ -87,14 +98,15 @@ def load_gestures(path=HERE / "gestures.toml"):
             if direction not in ("left", "right", "up", "down"):
                 raise ValueError(f"{app}: 向き {direction} はありません")
             try:
-                inputs_for(action)
-            except KeyError as e:
-                raise ValueError(f"{app} の {direction}: キー {e} はありません") from None
+                inputs_for(action["send"])
+                action["name"]
+            except (KeyError, TypeError) as e:
+                raise ValueError(f"{app} の {direction}: {e} を直してください") from None
     return gestures
 
 
-def action_for(gestures, app, direction):
-    return gestures.get(app, {}).get(direction) or gestures["default"].get(direction)
+def actions_for(gestures, app):
+    return {**gestures["default"], **gestures.get(app, {})}
 
 
 kernel32.OpenProcess.restype = w.HANDLE
@@ -117,26 +129,66 @@ def foreground_app():
     return Path(name.value).name.lower()
 
 
-def talk():
-    """トラックボールとつなぎ、操作が届いたら今のアプリに合わせて送る"""
-    gestures = load_gestures()
+class Talker:
+    """本体から届いた行を、操作と図にする"""
+
+    def __init__(self, gestures, overlay, perform=send, app=foreground_app):
+        self.gestures, self.overlay, self.perform, self.app = gestures, overlay, perform, app
+        self.angle = 0
+        self.held_since = None
+        self.scroll_time = -1.0
+
+    def show(self, seconds=None):
+        names = {d: a["name"] for d, a in actions_for(self.gestures, self.app()).items()}
+        self.overlay.show(self.angle, names, seconds)
+
+    def line(self, words, now):
+        if words[:1] == ["values"] and len(words) == 4:
+            self.angle = int(words[1])
+        elif words[:1] == ["gesture"] and len(words) == 2:
+            self.held_since = None
+            self.overlay.hide()
+            action = actions_for(self.gestures, self.app()).get(words[1])
+            if action:
+                self.perform(action["send"])
+        elif words[:1] == ["key"] and len(words) == 3:
+            key_number, down = int(words[1]), words[2] == "1"
+            if key_number == GESTURE_KEY:
+                self.held_since = now if down else None
+                if not down:
+                    self.overlay.hide()
+            elif key_number == SCROLL_KEY and down:
+                if now - self.scroll_time < DOUBLE_SECONDS:
+                    self.show(seconds=4)
+                self.scroll_time = now
+
+    def tick(self, now):
+        if self.held_since is not None and now - self.held_since > HOLD_SECONDS:
+            self.held_since = None
+            self.show()
+
+
+def talk(talker):
+    """トラックボールとつなぎ、届いた行を渡し続ける"""
     while True:
         port = next((p.device for p in list_ports.comports() if (p.vid, p.pid) == (VID, PID)), None)
         try:
             if port:
-                with serial.Serial(port, timeout=1, write_timeout=1) as link:
-                    told = 0
+                with serial.Serial(port, timeout=0.1, write_timeout=1) as link:
+                    link.write(b"watch 0\nget\n")
+                    told, text = 0, b""
                     while True:
-                        if time.monotonic() - told > 2:
+                        now = time.monotonic()
+                        if now - told > 2:
                             link.write(b"host\n")
-                            told = time.monotonic()
-                        line = link.readline().decode("ascii", "ignore").split()
-                        if len(line) == 2 and line[0] == "gesture":
-                            action = action_for(gestures, foreground_app(), line[1])
-                            if action:
-                                send(action)
-        except serial.SerialException:
-            pass  # 抜いた時と、設定画面が使っている時。つながるまで待つ
+                            told = now
+                        text += link.readline()
+                        if text.endswith(b"\n"):
+                            talker.line(text.decode("ascii", "ignore").split(), now)
+                            text = b""
+                        talker.tick(now)
+        except (serial.SerialException, ValueError):
+            talker.overlay.hide()  # 抜いた時と、設定画面が使っている時。つながるまで待つ
         time.sleep(2)
 
 
@@ -191,6 +243,10 @@ def count():
                 # ulButtons の下位 16 ビットが押した・離した。押したのは 1 つおきのビット
                 presses = (data.mouse.ulButtons & 0x155).bit_count()
                 usage.add(datetime.datetime.now(), record.DEVICE in names[handle], presses)
+        elif message == WM_CLOSE:
+            save_usage(usage.days)
+            user32.PostQuitMessage(0)
+            return 0
         if time.monotonic() - saved > 60:
             save_usage(usage.days)
             saved = time.monotonic()
@@ -199,8 +255,8 @@ def count():
     proc = record.WNDPROC(on_message)
     instance = kernel32.GetModuleHandleW(None)
     user32.RegisterClassW(ctypes.byref(record.WNDCLASS(lpfnWndProc=proc, hInstance=instance,
-                                                       lpszClassName="tb6_companion")))
-    hwnd = user32.CreateWindowExW(0, "tb6_companion", None, 0, 0, 0, 0, 0, record.HWND_MESSAGE,
+                                                       lpszClassName=WINDOW)))
+    hwnd = user32.CreateWindowExW(0, WINDOW, None, 0, 0, 0, 0, 0, record.HWND_MESSAGE,
                                   None, instance, None)
     device = record.RAWINPUTDEVICE(1, 2, record.RIDEV_INPUTSINK, hwnd)
     if not user32.RegisterRawInputDevices(ctypes.byref(device), 1, ctypes.sizeof(device)):
@@ -223,10 +279,20 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["report"]:
         sys.stdout.reconfigure(encoding="utf-8")
         print(report(load_usage()))
+    elif sys.argv[1:] == ["stop"]:
+        user32.FindWindowExW.argtypes = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR]
+        user32.FindWindowExW.restype = w.HWND
+        user32.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        window = user32.FindWindowExW(record.HWND_MESSAGE, None, WINDOW, None)
+        if window:
+            user32.PostMessageW(window, WM_CLOSE, 0, 0)
+        print("止めました" if window else "動いていません")
     else:
         kernel32.CreateMutexW(None, False, "trackball6_companion")
         if ctypes.get_last_error() == 183:
             sys.exit("もう動いています")
-        load_gestures()
-        threading.Thread(target=talk, daemon=True).start()
+        overlay = Overlay()
+        talker = Talker(load_gestures(), overlay)
+        threading.Thread(target=overlay.run, daemon=True).start()
+        threading.Thread(target=talk, args=(talker,), daemon=True).start()
         count()
