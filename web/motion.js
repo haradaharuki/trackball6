@@ -16,9 +16,7 @@ export function rotate(rest, angle, percent, x, y) {
   return out;
 }
 
-export function align(sum, x, y) {
-  sum.x += x;
-  sum.y += y;
+export function upAngle(sum) {
   if (sum.x ** 2 + sum.y ** 2 < ALIGN_COUNTS ** 2) return null;
   let direction = 0, best = -Infinity;
   for (let deg = 0; deg < 360; deg++) {
