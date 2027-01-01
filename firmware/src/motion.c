@@ -3,6 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#endif
+
 /* sin の 0〜90 度を 16384 倍した値 */
 static const int16_t SIN[91] = {
     0, 286, 572, 857, 1143, 1428, 1713, 1997, 2280, 2563,
@@ -66,17 +71,17 @@ int motion_up_angle(const struct motion_sum *sum) {
     return angle;
 }
 
-enum motion_direction motion_gesture(struct motion_sum *sum, int32_t x, int32_t y) {
+enum motion_direction motion_gesture(struct motion_stroke *stroke, int32_t x, int32_t y) {
+    struct motion_sum *sum = &stroke->sum;
     sum->x += x;
     sum->y += y;
     int32_t ax = abs(sum->x), ay = abs(sum->y);
-    if (ax < MOTION_GESTURE_COUNTS && ay < MOTION_GESTURE_COUNTS) {
+    if (stroke->done || MAX(ax, ay) < MOTION_GESTURE_COUNTS || MAX(ax, ay) < 2 * MIN(ax, ay)) {
         return MOTION_NONE;
     }
-    enum motion_direction direction = ax >= ay ? (sum->x < 0 ? MOTION_LEFT : MOTION_RIGHT)
-                                               : (sum->y < 0 ? MOTION_UP : MOTION_DOWN);
-    *sum = (struct motion_sum){0};
-    return direction;
+    stroke->done = true;
+    return ax > ay ? (sum->x < 0 ? MOTION_LEFT : MOTION_RIGHT)
+                   : (sum->y < 0 ? MOTION_UP : MOTION_DOWN);
 }
 
 static bool number(const char *text, int min, int max, int *value) {
