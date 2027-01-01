@@ -1,15 +1,13 @@
-# 中クリックを押しながら球を転がした時の操作。
+# 操作キーを押しながら球を転がした時の操作。send は送るキー、name は画面の図に出す名前。
 # アプリに書いていない向きは default を使う。
-# "translate" は、選んだ文に Ctrl＋右クリックを送る（和訳アプリを出す操作）。
+# "translate" は Ctrl＋右クリック（和訳アプリを出す）、"middle" は中クリック。
 
 [default]
-left = "ctrl+win+left"
-right = "ctrl+win+right"
-up = "win+tab"
-down = "win+d"
+up = { send = "win+tab", name = "窓の一覧" }
+down = { send = "middle", name = "中クリック" }
 
-# 英語の論文や記事を読む時
 ["vivaldi.exe"]
-left = "ctrl+shift+tab"
-right = "ctrl+tab"
-up = "translate"
+left = { send = "ctrl+shift+tab", name = "前のタブ" }
+right = { send = "ctrl+tab", name = "次のタブ" }
+up = { send = "translate", name = "和訳" }
+down = { send = "ctrl+shift+t", name = "閉じたタブを戻す" }
