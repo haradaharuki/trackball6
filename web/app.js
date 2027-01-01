@@ -94,7 +94,12 @@ function waitForPause(ms) {
   clearTimeout(alignTimer);
   alignTimer = setTimeout(() => {
     if (port) return;
-    Object.assign(state, { angle: upAngle(sum) ?? state.angle, aligning: false });
+    const angle = upAngle(sum);
+    if (angle === null && (sum.x || sum.y)) {
+      sum = { x: 0, y: 0 };
+      return waitForPause(10000);
+    }
+    Object.assign(state, { angle: angle ?? state.angle, aligning: false });
     guide();
     draw();
   }, ms);
@@ -130,7 +135,7 @@ $("align").addEventListener("click", () => {
   if (port) return send("align");
   sum = { x: 0, y: 0 };
   state.aligning = true;
-  waitForPause(5000);
+  waitForPause(10000);
   guide();
   draw();
   ball.focus();
@@ -146,7 +151,7 @@ function received(line) {
     [state.angle, state.speed, state.scroll] = n;
     state.aligning = false;
   } else if (kind === "align") {
-    state.aligning = true;
+    state.aligning = rest_[0] !== "failed";
   } else if (kind === "move") {
     roll.x += n[0] / 12;
     roll.y += n[1] / 12;
