@@ -26,8 +26,8 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define SAVE_DELAY K_MSEC(1000)
-/* 向き合わせを始めてから、転がし始めるまで待つ時間 */
-#define ALIGN_START K_SECONDS(5)
+/* 転がし始めるのを待つ時間。過ぎたら、向きを変えずにやめる */
+#define ALIGN_START K_SECONDS(10)
 /* 球がこれだけ止まったら、それまでの合計で向きを決める。人が転がす向きは 1 回ごとに
  * 5〜11 度ばらつくので、続けて何回か転がせるようにしている */
 #define ALIGN_PAUSE K_MSEC(700)
@@ -108,9 +108,20 @@ static void set_angle(int angle) {
 }
 
 static void finish_align(struct k_work *work) {
+    struct k_work_delayable *delayable = k_work_delayable_from_work(work);
     int angle = motion_up_angle(&align_sum);
-    if (aligning) {
-        set_angle(angle >= 0 ? angle : values.angle);
+    if (!aligning) {
+        return;
+    }
+    if (angle >= 0) {
+        set_angle(angle);
+    } else if (align_sum.x != 0 || align_sum.y != 0) {
+        /* 指が触れただけ。数え直して待つ */
+        align_sum = (struct motion_sum){0};
+        k_work_reschedule(delayable, ALIGN_START);
+    } else {
+        aligning = false;
+        send_line("align failed");
     }
 }
 static K_WORK_DELAYABLE_DEFINE(align_work, finish_align);
