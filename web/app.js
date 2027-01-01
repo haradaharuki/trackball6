@@ -1,4 +1,4 @@
-import { rotate, align } from "./motion.js";
+import { rotate, upAngle } from "./motion.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -12,12 +12,13 @@ const KEYS = [
   ["中クリック", 14, 1, 31, 16], ["スクロール", 14, -17, 31, 16],
 ];
 
-const state = { body: 0, angle: 0, speed: 100, scroll: 100, aligning: false, settle: 0 };
+const state = { body: 0, angle: 0, speed: 100, scroll: 100, aligning: false };
 let port = null, writer = null;
 let rest = { x: 0, y: 0 }, sum = { x: 0, y: 0 };
 const cursor = { x: 0.5, y: 0.5 };
 const roll = { x: 0, y: 0 };
 const released = [];
+let alignTimer;
 
 /* ---- 図 ---- */
 
@@ -64,7 +65,7 @@ function draw() {
 
 function guide() {
   $("guide").textContent = state.aligning
-    ? "球を、画面の上へまっすぐ転がしてください。"
+    ? "球を、画面の上へ2、3回転がして、手を止めてください。"
     : port ? "向きを変えて置いたら、ボタンを押して球を上へ転がしてください。"
     : Math.abs(((state.angle - state.body + 540) % 360) - 180) > 7
       ? "このまま球をドラッグすると、カーソルがずれて動きます。下のボタンで直せます。"
@@ -75,17 +76,10 @@ function guide() {
 
 // センサーが読んだ動きから、カーソルを動かす
 function sensed(x, y) {
-  const now = performance.now();
   if (!port && state.aligning) {
-    const angle = align(sum, x, y);
-    if (angle !== null) {
-      Object.assign(state, { angle, aligning: false, settle: now });
-      guide();
-    }
-    return draw();
-  }
-  if (now - state.settle < 150) {
-    state.settle = now;
+    sum.x += x;
+    sum.y += y;
+    waitForPause(700);
     return draw();
   }
   const [dx, dy] = rotate(rest, state.angle, state.speed, x, y);
@@ -93,6 +87,17 @@ function sensed(x, y) {
   cursor.x = clamp(cursor.x + dx / 1600);
   cursor.y = clamp(cursor.y + dy / 900);
   draw();
+}
+
+// 球が止まったら、それまでの合計で向きを決める
+function waitForPause(ms) {
+  clearTimeout(alignTimer);
+  alignTimer = setTimeout(() => {
+    if (port) return;
+    Object.assign(state, { angle: upAngle(sum) ?? state.angle, aligning: false });
+    guide();
+    draw();
+  }, ms);
 }
 
 // 見本の球を画面上で (x, y) px 転がす。センサーは本体と一緒に回っている
@@ -125,6 +130,7 @@ $("align").addEventListener("click", () => {
   if (port) return send("align");
   sum = { x: 0, y: 0 };
   state.aligning = true;
+  waitForPause(5000);
   guide();
   draw();
   ball.focus();
@@ -133,8 +139,6 @@ $("align").addEventListener("click", () => {
 /* ---- 実物 ---- */
 
 const send = (line) => writer?.write(new TextEncoder().encode(line + "\n")).catch(() => {});
-let alignTimer;
-
 function received(line) {
   const [kind, ...rest_] = line.split(" ");
   const n = rest_.map(Number);
@@ -143,8 +147,6 @@ function received(line) {
     state.aligning = false;
   } else if (kind === "align") {
     state.aligning = true;
-    clearTimeout(alignTimer);
-    alignTimer = setTimeout(() => { state.aligning = false; guide(); draw(); }, 5000);
   } else if (kind === "move") {
     roll.x += n[0] / 12;
     roll.y += n[1] / 12;
