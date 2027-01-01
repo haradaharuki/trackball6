@@ -51,10 +51,11 @@ static void rolling_up_sets_the_angle(void) {
         /* 本体を body 度回して置き、画面の上へ転がした時に、センサーが読む動き */
         double a = -body * M_PI / 180;
         struct motion_sum sum = {0};
-        int angle = -1, steps = 0;
-        while (angle < 0 && steps++ < 1000) {
-            angle = motion_align(&sum, lround(10 * sin(a)), lround(-10 * cos(a)));
+        for (int i = 0; i < 100; i++) {
+            sum.x += lround(10 * sin(a));
+            sum.y += lround(-10 * cos(a));
         }
+        int angle = motion_up_angle(&sum);
         int error = abs((angle - body + 540) % 360 - 180);
         CHECK(error <= MOTION_SNAP_DEGREES + 3, "body %d: %d", body, angle);
 
@@ -66,10 +67,9 @@ static void rolling_up_sets_the_angle(void) {
 }
 
 static void near_right_angles_snap(void) {
-    struct motion_sum sum = {0};
-    CHECK(motion_align(&sum, 30, -299) == 0, "6 deg should snap");
-    sum = (struct motion_sum){0};
-    CHECK(motion_align(&sum, 60, -299) == 349, "11 deg should stay");
+    CHECK(motion_up_angle(&(struct motion_sum){30, -299}) == 0, "6 deg should snap");
+    CHECK(motion_up_angle(&(struct motion_sum){60, -299}) == 349, "11 deg should stay");
+    CHECK(motion_up_angle(&(struct motion_sum){0, -299}) == -1, "too short");
 }
 
 static void gestures(void) {
@@ -112,9 +112,8 @@ static void print_cases(void) {
         printf("rotate %d %d %d %d", angle, percent, x, y);
         motion_rotate(&rest, angle, percent, &x, &y);
         printf(" %d %d\n", x, y);
-        struct motion_sum sum = {0};
-        x = rand() % 2001 - 1000, y = rand() % 2001 - 1000;
-        printf("align %d %d %d\n", x, y, motion_align(&sum, x, y));
+        struct motion_sum sum = {rand() % 2001 - 1000, rand() % 2001 - 1000};
+        printf("align %d %d %d\n", sum.x, sum.y, motion_up_angle(&sum));
     }
 }
 

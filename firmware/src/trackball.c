@@ -26,9 +26,11 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define SAVE_DELAY K_MSEC(1000)
-#define ALIGN_TIMEOUT_MS 5000
-/* 向きが決まったあと、同じひと転がしの残りでカーソルが飛ばないように待つ */
-#define ALIGN_SETTLE_MS 150
+/* 向き合わせを始めてから、転がし始めるまで待つ時間 */
+#define ALIGN_START K_SECONDS(5)
+/* 球がこれだけ止まったら、それまでの合計で向きを決める。人が転がす向きは 1 回ごとに
+ * 5〜11 度ばらつくので、続けて何回か転がせるようにしている */
+#define ALIGN_PAUSE K_MSEC(700)
 /* PC の常駐ソフトからの連絡がこれだけ途切れたら、本体だけで操作を出す */
 #define HOST_TIMEOUT_MS 5000
 #define GESTURE_KEY_MS 20
@@ -38,8 +40,7 @@ static struct settings_values {
     uint16_t speed, scroll;
 } values = {.angle = 0, .speed = 100, .scroll = 100};
 
-static enum { ALIGN_OFF, ALIGN_ROLLING, ALIGN_SETTLING } align;
-static int64_t align_time;
+static bool aligning;
 static struct motion_sum align_sum, gesture_sum;
 static struct motion_rest rest;
 static uint32_t last_mode;
@@ -99,18 +100,26 @@ static void send_values(void) {
     send_line("values %d %u %u", values.angle, values.speed, values.scroll);
 }
 
-static void start_align(void) {
-    align_sum = (struct motion_sum){0};
-    align_time = k_uptime_get();
-    align = ALIGN_ROLLING;
-    send_line("align");
-}
-
 static void set_angle(int angle) {
-    align = ALIGN_OFF;
+    aligning = false;
     values.angle = angle;
     k_work_reschedule(&save_work, SAVE_DELAY);
     send_values();
+}
+
+static void finish_align(struct k_work *work) {
+    int angle = motion_up_angle(&align_sum);
+    if (aligning) {
+        set_angle(angle >= 0 ? angle : values.angle);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(align_work, finish_align);
+
+static void start_align(void) {
+    align_sum = (struct motion_sum){0};
+    aligning = true;
+    k_work_reschedule(&align_work, ALIGN_START);
+    send_line("align");
 }
 
 static void handle_lines(struct k_work *work) {
@@ -202,38 +211,14 @@ static void run_gesture(enum motion_direction direction) {
     zmk_behavior_queue_add(&event, gesture_bindings[index], false, 0);
 }
 
-/* 向きを合わせている間の動きなら true。カーソルには渡さない */
-static bool align_takes(int32_t x, int32_t y) {
-    int64_t now = k_uptime_get();
-
-    if (align == ALIGN_ROLLING) {
-        if (now - align_time > ALIGN_TIMEOUT_MS) {
-            align = ALIGN_OFF;
-            return false;
-        }
-        int angle = motion_align(&align_sum, x, y);
-        if (angle >= 0) {
-            set_angle(angle);
-            align = ALIGN_SETTLING;
-            align_time = now;
-        }
-        return true;
-    }
-    if (align == ALIGN_SETTLING) {
-        if (now - align_time < ALIGN_SETTLE_MS) {
-            align_time = now;
-            return true;
-        }
-        align = ALIGN_OFF;
-    }
-    return false;
-}
-
 static void move(const struct device *dev, uint32_t mode, int32_t x, int32_t y) {
     if (watching) {
         send_line("move %d %d", x, y);
     }
-    if (align_takes(x, y)) {
+    if (aligning) {
+        align_sum.x += x;
+        align_sum.y += y;
+        k_work_reschedule(&align_work, ALIGN_PAUSE);
         return;
     }
     if (mode != last_mode) {
