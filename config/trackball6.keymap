@@ -5,9 +5,9 @@
 #include <dt-bindings/zmk/pointing.h>
 
 /* 03 を押しながら球を転がした時の操作。左、右、上、下の順。
- * 左右は隣の仮想デスクトップ、上はタスクビュー、下はデスクトップの表示 */
+ * 画面が急に変わると戸惑うので、左右には何も割り当てない。アプリごとの操作は常駐ソフトが出す */
 &motion {
-    bindings = <&kp LC(LG(LEFT))>, <&kp LC(LG(RIGHT))>, <&kp LG(TAB)>, <&kp LG(D)>;
+    bindings = <&none>, <&none>, <&kp LG(TAB)>, <&mkp MCLK>;
 };
 
 / {
@@ -23,23 +23,14 @@
             compatible = "trackball6,behavior-align";
             #binding-cells = <0>;
         };
-
-        /* 短く押すとクリック、押したままにするとレイヤー */
-        layer_click: layer_click {
-            compatible = "zmk,behavior-hold-tap";
-            #binding-cells = <2>;
-            flavor = "tap-preferred";
-            tapping-term-ms = <180>;
-            bindings = <&mo>, <&mkp>;
-        };
     };
 
     keymap {
         compatible = "zmk,keymap";
 
-        /*          M1          M2          01         02         03                    04 */
+        /*          M1          M2          01         02         03     04 */
         default_layer {
-            bindings = <&mkp LCLK   &mkp RCLK   &mkp MB4   &mkp MB5   &layer_click 3 MCLK  &mo 1>;
+            bindings = <&mkp LCLK   &mkp RCLK   &mkp MB4   &mkp MB5   &mo 3  &mo 1>;
         };
 
         /* 04 を押している間。球はスクロール。
@@ -54,7 +45,7 @@
             bindings = <&bootloader &bt BT_CLR  &trans    &out OUT_TOG &bt BT_SEL 0 &trans>;
         };
 
-        /* 03 を押したままの間。球を転がすと、その向きの操作が出る */
+        /* 03 を押している間。球を転がすと、その向きの操作が出る */
         gesture_layer {
             bindings = <&trans      &trans      &trans    &trans     &trans      &trans>;
         };

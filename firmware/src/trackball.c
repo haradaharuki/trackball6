@@ -34,6 +34,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 /* PC の常駐ソフトからの連絡がこれだけ途切れたら、本体だけで操作を出す */
 #define HOST_TIMEOUT_MS 5000
 #define GESTURE_KEY_MS 20
+/* 球がこれだけ止まったら、次の転がしとして数える */
+#define STROKE_PAUSE_MS 150
 
 static struct settings_values {
     int16_t angle;
@@ -41,7 +43,9 @@ static struct settings_values {
 } values = {.angle = 0, .speed = 100, .scroll = 100};
 
 static bool aligning;
-static struct motion_sum align_sum, gesture_sum;
+static struct motion_sum align_sum;
+static struct motion_stroke stroke;
+static int64_t stroke_time;
 static struct motion_rest rest;
 static uint32_t last_mode;
 static bool watching;
@@ -80,6 +84,8 @@ SETTINGS_STATIC_HANDLER_DEFINE(tb6, "tb6", NULL, load_values, NULL, NULL);
 static const struct device *const uart = DEVICE_DT_GET(DT_NODELABEL(settings_uart));
 K_MSGQ_DEFINE(lines, 24, 4, 1);
 K_MUTEX_DEFINE(send_lock);
+
+static bool host_is_here(void) { return k_uptime_get() - host_time < HOST_TIMEOUT_MS; }
 
 static void send_line(const char *format, ...) {
     char text[48];
@@ -213,7 +219,7 @@ static void run_gesture(enum motion_direction direction) {
     int index = direction - MOTION_LEFT;
 
     send_line("gesture %s", NAMES[index]);
-    if (k_uptime_get() - host_time < HOST_TIMEOUT_MS) {
+    if (host_is_here()) {
         return; /* 何をするかは、PC がアプリごとに決める */
     }
     struct zmk_behavior_binding_event event = {.position = INT32_MAX,
@@ -240,7 +246,12 @@ static void move(const struct device *dev, uint32_t mode, int32_t x, int32_t y) 
     motion_rotate(&rest, values.angle, mode == MOTION_SCROLL ? values.scroll
                                        : mode == MOTION_POINTER ? values.speed : 100, &x, &y);
     if (mode == MOTION_GESTURE) {
-        enum motion_direction direction = motion_gesture(&gesture_sum, x, y);
+        int64_t now = k_uptime_get();
+        if (now - stroke_time > STROKE_PAUSE_MS) {
+            stroke = (struct motion_stroke){0};
+        }
+        stroke_time = now;
+        enum motion_direction direction = motion_gesture(&stroke, x, y);
         if (direction != MOTION_NONE) {
             run_gesture(direction);
         }
@@ -273,10 +284,10 @@ DEVICE_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL, CONFIG_KERNEL_INIT
 
 static int on_event(const zmk_event_t *eh) {
     if (as_zmk_layer_state_changed(eh)) {
-        gesture_sum = (struct motion_sum){0};
+        stroke = (struct motion_stroke){0};
     }
     const struct zmk_position_state_changed *key = as_zmk_position_state_changed(eh);
-    if (key && watching) {
+    if (key && (watching || host_is_here())) {
         send_line("key %u %d", key->position, key->state);
     }
     return ZMK_EV_EVENT_BUBBLE;
