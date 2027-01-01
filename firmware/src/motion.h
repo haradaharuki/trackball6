@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* 800cpi で約 1cm 転がすと、向きが決まる */
+/* 800cpi で約 1cm。これより短い動きでは、向きを決めない */
 #define MOTION_ALIGN_COUNTS 300
 /* 90 度ごとの向きに近ければ、そこにそろえる */
 #define MOTION_SNAP_DEGREES 7
@@ -29,8 +29,8 @@ enum motion_direction { MOTION_NONE, MOTION_LEFT, MOTION_RIGHT, MOTION_UP, MOTIO
 /* angle 度回し、percent % の速さにする */
 void motion_rotate(struct motion_rest *rest, int angle, int percent, int32_t *x, int32_t *y);
 
-/* 上へ転がした動きを足していき、向きが決まったら角度（0〜359）、まだなら -1 を返す */
-int motion_align(struct motion_sum *sum, int32_t x, int32_t y);
+/* 上へ転がした動きの合計から、本体の角度（0〜359）を返す。短すぎたら -1 */
+int motion_up_angle(const struct motion_sum *sum);
 
 enum motion_direction motion_gesture(struct motion_sum *sum, int32_t x, int32_t y);
 
