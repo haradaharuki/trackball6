@@ -6,10 +6,3 @@ on:
 jobs:
   build:
     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3.0
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: gcc -Wall -Wextra -Werror -I../src test_motion.c ../src/motion.c -lm -o /tmp/test_motion && /tmp/test_motion
-        working-directory: firmware/tests

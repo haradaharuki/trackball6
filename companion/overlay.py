@@ -1,0 +1,105 @@
+"""本体の図を画面に出す。今の置き方と同じ角度で、キーの名前と、転がした時の操作を示す"""
+import ctypes
+import math
+import queue
+import tkinter as tk
+
+# USB を右に置いて上から見た形。単位は mm、球の中心が原点
+KEYS = [("左クリック", -66, 1, 20, 15), ("右クリック", -66, -16, 20, 15), ("戻る", -45, 1, 31, 16),
+        ("進む", -45, -17, 31, 16), ("操作", 14, 1, 31, 16), ("スクロール", 14, -17, 31, 16)]
+GESTURE_KEY = 4
+WIDTH, HEIGHT, SCALE = 800, 540, 2.8
+BACK, CASE, KEY, BLUE, WHITE = "#f6f7f9", "#33373d", "#4a5059", "#1d4ed8", "#ffffff"
+
+
+def turned(x, y, angle):
+    """本体の上の点を、右へ angle 度回した時の画面上の位置"""
+    a = math.radians(angle)
+    return (WIDTH / 2 + SCALE * (x * math.cos(a) - y * math.sin(a)),
+            HEIGHT / 2 + SCALE * (x * math.sin(a) + y * math.cos(a)))
+
+
+class Overlay:
+    """show と hide は、どのスレッドから呼んでもよい。窓は run を呼んだスレッドが持つ"""
+
+    def __init__(self):
+        self.requests = queue.Queue()
+
+    def show(self, angle, names, seconds=None):
+        self.requests.put((angle, names, seconds))
+
+    def hide(self):
+        self.requests.put(None)
+
+    def run(self):
+        user32 = ctypes.WinDLL("user32")
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+        before = user32.GetForegroundWindow()
+        self.root = root = tk.Tk()
+        root.withdraw()
+        root.overrideredirect(True)
+        root.attributes("-topmost", True, "-alpha", 0)
+        x = (root.winfo_screenwidth() - WIDTH) // 2
+        y = (root.winfo_screenheight() - HEIGHT) // 2
+        root.geometry(f"{WIDTH}x{HEIGHT}+{x}+{y}")
+        self.canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
+        self.canvas.pack()
+        root.update_idletasks()
+        # 前にあるアプリから入力を奪わず、クリックも下の窓へ通す
+        user32.GetParent.argtypes, user32.GetParent.restype = [ctypes.c_void_p], ctypes.c_void_p
+        user32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
+        self.handle = user32.GetParent(root.winfo_id())
+        user32.SetWindowLongW(self.handle, -20, 0x08000000 | 0x00000020 | 0x00080000 | 0x00000080)
+        root.deiconify()
+        # 最初に開いた時だけ前に出るので、元の窓へ戻す
+        root.after(50, user32.SetForegroundWindow, before)
+        self.timer = None
+        root.after(50, self.poll)
+        root.mainloop()
+
+    def poll(self):
+        while not self.requests.empty():
+            request = self.requests.get()
+            if self.timer:
+                self.root.after_cancel(self.timer)
+                self.timer = None
+            if request is None:
+                self.fade(0)
+            else:
+                angle, names, seconds = request
+                self.draw(angle, names)
+                self.fade(0.96)
+                if seconds:
+                    self.timer = self.root.after(int(seconds * 1000), self.fade, 0)
+        self.root.after(50, self.poll)
+
+    def fade(self, alpha):
+        """開き直すと前のアプリから入力を奪うので、開いたまま透明にして隠す"""
+        self.root.attributes("-alpha", alpha)
+
+    def box(self, x, y, width, height, angle, color):
+        corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)]
+        self.canvas.create_polygon([turned(*c, angle) for c in corners], fill=color)
+
+    def draw(self, angle, names):
+        c, mx, my = self.canvas, WIDTH / 2, HEIGHT / 2
+        c.delete("all")
+        self.box(-67.5, -17.7, 135, 35.4, angle, CASE)
+        self.box(67, -4, 6, 8, angle, CASE)
+        for i, (name, x, y, width, height) in enumerate(KEYS):
+            self.box(x, y, width, height, angle, BLUE if i == GESTURE_KEY else KEY)
+            c.create_text(*turned(x + width / 2, y + height / 2, angle), text=name, fill=WHITE,
+                          font=("Yu Gothic UI", 9, "bold"))
+        c.create_text(*turned(56, 0, angle), text="USB", fill=WHITE, font=("Yu Gothic UI", 11))
+        for radius, color in ((45, CASE), (36, "#b9bdc2")):
+            c.create_oval(mx - radius, my - radius, mx + radius, my + radius, fill=color, outline="")
+        for direction, (dx, dy) in {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}.items():
+            if direction not in names:
+                continue
+            c.create_line(mx + dx * 6, my + dy * 6, mx + dx * 34, my + dy * 34, arrow="last", width=5,
+                          arrowshape=(12, 14, 6), fill=BLUE)
+            # 本体がどの角度でも重ならない所に置く
+            anchor = {"left": "e", "right": "w"}.get(direction, "center")
+            c.create_text(mx + dx * 222, my + dy * 238, text=names[direction], anchor=anchor,
+                          font=("Yu Gothic UI", 15, "bold"), fill=BLUE)

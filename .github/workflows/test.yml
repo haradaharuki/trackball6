@@ -1,0 +1,25 @@
+name: Test
+on: push
+
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gcc -Wall -Wextra -Werror -Ifirmware/src firmware/tests/test_motion.c firmware/src/motion.c -lm -o /tmp/test_motion
+      - run: /tmp/test_motion
+      - name: Compare the browser math with the firmware
+        run: /tmp/test_motion --cases | node web/test.mjs
+
+  companion:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -X utf8 -m unittest -v test_companion
