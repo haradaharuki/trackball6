@@ -1,0 +1,5 @@
+description: 次に球を転がした方向を、画面の上にする
+
+compatible: "trackball6,behavior-align"
+
+include: zero_param.yaml

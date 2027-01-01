@@ -5,6 +5,7 @@
  */
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <dt-bindings/trackball6.h>
 #include <input/processors.dtsi>
 
 / {
@@ -33,22 +34,45 @@
         map = <RC(0,0) RC(0,1) RC(0,2) RC(0,3) RC(0,4) RC(0,5)>;
     };
 
-    /* 本体を置く向きに合わせて、90 度ずつ向きを変える */
-    orientation: orientation {
-        compatible = "trackball6,input-processor-orientation";
-        #input-processor-cells = <0>;
+    /* 本体の向きに合わせて動きを回し、motion の動きとして出し直す */
+    motion: motion {
+        compatible = "trackball6,motion";
+        #input-processor-cells = <1>;
+        /* bindings は、キーの名前が使える config/trackball6.keymap に書く */
     };
 
-    trackball_listener: trackball_listener {
+    sensor_listener: sensor_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
-        input-processors = <&orientation>;
+        input-processors = <&motion MOTION_POINTER>;
+
+        scroller {
+            layers = <1>;
+            input-processors = <&motion MOTION_SCROLL>;
+        };
+
+        gesture {
+            layers = <3>;
+            input-processors = <&motion MOTION_GESTURE>;
+        };
+    };
+
+    motion_listener: motion_listener {
+        compatible = "zmk,input-listener";
+        device = <&motion>;
 
         /* 04 を押している間は、球でスクロール */
         scroller {
             layers = <1>;
-            input-processors = <&orientation>, <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
+            input-processors = <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
         };
+    };
+};
+
+/* PC から向きと速さを読み書きする口 */
+&zephyr_udc0 {
+    settings_uart: settings_uart {
+        compatible = "zephyr,cdc-acm-uart";
     };
 };
 
