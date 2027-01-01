@@ -76,7 +76,7 @@ SETTINGS_STATIC_HANDLER_DEFINE(tb6, "tb6", NULL, load_values, NULL, NULL);
 
 /* ---- PC とのやりとり。1 行に 1 つ ---- */
 
-static const struct device *const uart = DEVICE_DT_GET(DT_NODELABEL(usb_cdc_acm_uart));
+static const struct device *const uart = DEVICE_DT_GET(DT_NODELABEL(settings_uart));
 K_MSGQ_DEFINE(lines, 24, 4, 1);
 K_MUTEX_DEFINE(send_lock);
 

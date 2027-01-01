@@ -69,6 +69,13 @@
     };
 };
 
+/* PC から向きと速さを読み書きする口 */
+&zephyr_udc0 {
+    settings_uart: settings_uart {
+        compatible = "zephyr,cdc-acm-uart";
+    };
+};
+
 /* D4・D5 は初めは I2C 用なので止める */
 &xiao_i2c { status = "disabled"; };
 
