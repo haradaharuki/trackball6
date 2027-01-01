@@ -21,7 +21,8 @@
 | 案 | 捨てた理由 |
 |---|---|
 | 最初の約1cmだけで決める | 先にこの形で作り、実機で4つの置き方を試した。そのあと上へ転がした動きとのずれは、2度、14度、4度、26度だった。人が転がす向きは、1回ごとに標準偏差で5〜11度ばらついていた。合計で決めれば、ばらつきが減る |
-| [zmk-input-processor-rotate](https://github.com/nlazcani/zmk-input-processor-rotate) か [rotate-plane](https://github.com/efogdev/zmk-input-processor-rotate-plane) を使う | 角度を数字で決める部品で、置き方を変えるたびに数字を入れ直すことになる。転がして決める機能は見つからなかった |
+| [zmk-input-processor-rotate](https://github.com/nlazcani/zmk-input-processor-rotate) か [rotate-plane](https://github.com/efogdev/zmk-input-processor-rotate-plane) を使う | 角度を数字で決める部品で、置き方を変えるたびに数字を入れ直すことになる |
+| [Whisker](../references.md#向きを変える既にあるもの) を使う | 球を転がして角度を決められるが、macOS のソフトなので、使っている Windows では動かない。この機能を作ったあとに見つけた |
 | 傾きのセンサーで自動的に合わせる | 机の上で水平に回しても、重力の向きは変わらない。傾きだけでは、どちらを向いたかが分からない |
 | PC のソフトで動きを回す | ほかの PC につなぐと使えない |
 

@@ -10,6 +10,7 @@ jobs:
       - run: /tmp/test_motion
       - name: Compare the browser math with the firmware
         run: /tmp/test_motion --cases | node web/test.mjs
+      - run: node web/test_throughput.mjs
 
   companion:
     runs-on: windows-latest
@@ -22,4 +23,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -X utf8 -m unittest -v test_companion
+      - run: python -X utf8 -m unittest -v test_companion test_flash

@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>trackball6 の設定</title>
+<title>trackball6</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
+<script type="module" src="aim.js"></script>
+<script type="module" src="pages.js"></script>
 </head>
 <body>
 <header>
@@ -13,7 +15,13 @@
   <p id="status" role="status">実物がなくても試せます</p>
   <button id="connect" class="plain">実物につなぐ</button>
 </header>
-<main>
+<nav aria-label="ページ">
+  <a href="#settings">設定</a>
+  <a href="#aim">的当て</a>
+  <a href="#gestures" class="hub" hidden>操作</a>
+  <a href="#record" class="hub" hidden>記録</a>
+</nav>
+<main id="settings" class="split">
   <section class="stage" aria-label="画面と本体">
     <div id="screen"><svg id="cursor" viewBox="0 0 12 18" aria-hidden="true"><path d="M1 1v14l3.5-3.2L7 17l2.3-1L6.9 11H11z"/></svg></div>
     <svg id="body" viewBox="-72 -72 144 144" role="group" aria-label="本体を上から見た図"></svg>
@@ -34,7 +42,42 @@
       <p>6つを1回ずつ押してください。届いたボタンに色が付きます。</p>
       <p id="bounce" role="alert"></p>
     </div>
+    <div class="group hub" hidden>
+      <h2>置き方</h2>
+      <ul id="places"></ul>
+      <form id="placeForm"><label for="placeName">今の角度と速さに付ける名前</label><input id="placeName" maxlength="20" required><button class="plain">置き方を保存</button></form>
+    </div>
   </section>
+</main>
+<main id="aim" class="split" hidden>
+  <div id="field"><svg id="targets" aria-label="的"></svg></div>
+  <section class="controls">
+    <p id="aimGuide" role="status"></p>
+    <button id="aimStart">的当てを始める</button>
+    <button id="speedStart" class="plain hub" hidden>カーソルの速さ3通りで比べる</button>
+    <div id="aimResult" aria-live="polite"></div>
+  </section>
+</main>
+<main id="gestures" hidden>
+  <p>「操作」のボタンを押しながら球を転がした時の動きを、アプリごとに決めます。</p>
+  <div class="row"><label for="app">アプリ</label><select id="app"></select></div>
+  <form id="gestureForm">
+    <div class="cross">
+      <label class="up">上<select name="up"></select></label>
+      <label class="left">左<select name="left"></select></label>
+      <label class="right">右<select name="right"></select></label>
+      <label class="down">下<select name="down"></select></label>
+    </div>
+    <div class="row"><button>割り当てを保存</button><button id="gestureReset" type="button" class="plain">「ふだん」と同じに戻す</button></div>
+    <p id="gestureNote" role="status"></p>
+  </form>
+</main>
+<main id="record" hidden>
+  <div id="problems" role="alert"></div>
+  <h2>使った時間</h2>
+  <div id="days"></div>
+  <h2>的当て</h2>
+  <div id="aims"></div>
 </main>
 </body>
 </html>
