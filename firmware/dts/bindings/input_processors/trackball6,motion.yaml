@@ -1,0 +1,12 @@
+description: |
+  センサーの動きを受け取り、本体の向きに合わせて回してから、この装置の動きとして出し直す。
+
+compatible: "trackball6,motion"
+
+include: ip_one_param.yaml
+
+properties:
+  bindings:
+    type: phandle-array
+    required: true
+    description: 球で出す操作。左、右、上、下の順

@@ -1,0 +1,5 @@
+description: キーごとに決めた向きにする。引数は、本体を上から見て右へ回した角度
+
+compatible: "trackball6,behavior-face"
+
+include: one_param.yaml
