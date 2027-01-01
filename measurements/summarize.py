@@ -77,7 +77,7 @@ def main(folder):
         for when, version, color in (("before", "前", "#9ca3af"), ("after", "後", "#1d4ed8")):
             gaps = sorted(series[key, when])
             ax.plot(gaps, [100 * (i + 1) / len(gaps) for i in range(len(gaps))],
-                    color=color, linewidth=2, label=f"設定を変える{version}")
+                    color=color, linewidth=2, label={"前": "設定を変える前", "後": "設定を変えた後"}[version])
         ax.set_title(label)
         ax.set_xlim(0, 25)
         ax.set_xlabel("レポート間隔（ms）")
