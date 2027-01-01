@@ -76,16 +76,20 @@ static void gestures(void) {
     const struct { int x, y; enum motion_direction want; } cases[] = {
         {-50, 5, MOTION_LEFT}, {50, 5, MOTION_RIGHT}, {5, -50, MOTION_UP}, {5, 50, MOTION_DOWN}};
     for (int i = 0; i < 4; i++) {
-        struct motion_sum sum = {0};
+        struct motion_stroke stroke = {0};
         int fired = 0;
-        for (int n = 0; n < 8; n++) {
-            enum motion_direction d = motion_gesture(&sum, cases[i].x, cases[i].y);
+        for (int n = 0; n < 40; n++) { /* ふだんの 2 倍以上の長い転がし */
+            enum motion_direction d = motion_gesture(&stroke, cases[i].x, cases[i].y);
             if (d != MOTION_NONE) {
                 fired++;
                 CHECK(d == cases[i].want, "case %d: %d", i, d);
             }
         }
-        CHECK(fired == 2, "case %d fired %d", i, fired);
+        CHECK(fired == 1, "case %d fired %d", i, fired);
+    }
+    struct motion_stroke diagonal = {0};
+    for (int n = 0; n < 40; n++) {
+        CHECK(motion_gesture(&diagonal, 50, -45) == MOTION_NONE, "diagonal fired");
     }
 }
 
