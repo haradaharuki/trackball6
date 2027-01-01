@@ -145,7 +145,7 @@ AI の案を退けた例と、AI の案で失敗した例を挙げる。
 
 ## ビルド
 
-GitHub Actions が、push のたびにファームウェアを作る。手元で作る場合は [ZMK の手順](https://zmk.dev/docs/development/local-toolchain/build-flash) に従い、`config/` を設定として渡す。
+GitHub Actions が、ファームウェアを作れるかを確かめる。できたファイルは配っていない。センサーのドライバの一部に、ライセンスが書かれていないためである。使う場合は [ZMK の手順](https://zmk.dev/docs/development/local-toolchain/build-flash) に従い、`config/` を設定として渡して、手元で作る。
 
 ## 今できないこと
 
