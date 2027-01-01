@@ -9,6 +9,7 @@ KEYS = [("左クリック", -66, 1, 20, 15), ("右クリック", -66, -16, 20, 1
         ("進む", -45, -17, 31, 16), ("操作", 14, 1, 31, 16), ("スクロール", 14, -17, 31, 16)]
 GESTURE_KEY = 4
 WIDTH, HEIGHT, SCALE = 800, 540, 2.8
+NOTICE = (640, 56)
 BACK, CASE, KEY, BLUE, WHITE = "#f6f7f9", "#33373d", "#4a5059", "#1d4ed8", "#ffffff"
 
 
@@ -28,6 +29,9 @@ class Overlay:
     def show(self, angle, names, seconds=None):
         self.requests.put((angle, names, seconds))
 
+    def notice(self, text, seconds):
+        self.requests.put((None, text, seconds))
+
     def hide(self):
         self.requests.put(None)
 
@@ -40,9 +44,7 @@ class Overlay:
         root.withdraw()
         root.overrideredirect(True)
         root.attributes("-topmost", True, "-alpha", 0)
-        x = (root.winfo_screenwidth() - WIDTH) // 2
-        y = (root.winfo_screenheight() - HEIGHT) // 2
-        root.geometry(f"{WIDTH}x{HEIGHT}+{x}+{y}")
+        self.place(WIDTH, HEIGHT)
         self.canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
         self.canvas.pack()
         root.update_idletasks()
@@ -68,11 +70,16 @@ class Overlay:
                 self.fade(0)
             else:
                 angle, names, seconds = request
-                self.draw(angle, names)
+                self.write(names) if angle is None else self.draw(angle, names)
                 self.fade(0.96)
                 if seconds:
                     self.timer = self.root.after(int(seconds * 1000), self.fade, 0)
         self.root.after(50, self.poll)
+
+    def place(self, width, height, bottom=False):
+        x = (self.root.winfo_screenwidth() - width) // 2
+        y = self.root.winfo_screenheight() - height - 90 if bottom else (self.root.winfo_screenheight() - height) // 2
+        self.root.geometry(f"{width}x{height}+{x}+{y}")
 
     def fade(self, alpha):
         """開き直すと前のアプリから入力を奪うので、開いたまま透明にして隠す"""
@@ -82,9 +89,15 @@ class Overlay:
         corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)]
         self.canvas.create_polygon([turned(*c, angle) for c in corners], fill=color)
 
+    def write(self, text):
+        self.canvas.delete("all")
+        self.place(*NOTICE, bottom=True)  # 読んでいる文を隠さない
+        self.canvas.create_text(NOTICE[0] / 2, NOTICE[1] / 2, text=text, fill=CASE, font=("Yu Gothic UI", 13, "bold"))
+
     def draw(self, angle, names):
         c, mx, my = self.canvas, WIDTH / 2, HEIGHT / 2
         c.delete("all")
+        self.place(WIDTH, HEIGHT)
         self.box(-67.5, -17.7, 135, 35.4, angle, CASE)
         self.box(67, -4, 6, 8, angle, CASE)
         for i, (name, x, y, width, height) in enumerate(KEYS):

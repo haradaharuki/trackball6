@@ -1,4 +1,5 @@
 import { rotate, upAngle } from "./motion.js";
+import { api, hub } from "./hub.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -143,10 +144,17 @@ $("align").addEventListener("click", () => {
 
 /* ---- 実物 ---- */
 
-const send = (line) => writer?.write(new TextEncoder().encode(line + "\n")).catch(() => {});
+const send = (line) => port === "hub"
+  ? api("send", { line }).catch((error) => { $("status").textContent = error.message; })
+  : writer?.write(new TextEncoder().encode(line + "\n")).catch(() => {});
 function received(line) {
   const [kind, ...rest_] = line.split(" ");
   const n = rest_.map(Number);
+  if (kind === "link") {
+    port = n[0] ? "hub" : null;
+    state.aligning = false;
+    return showMode();
+  }
   if (kind === "values") {
     [state.angle, state.speed, state.scroll] = n;
     state.aligning = false;
@@ -174,7 +182,7 @@ function received(line) {
 function showMode() {
   document.querySelectorAll(".real").forEach((node) => { node.hidden = !port; });
   document.querySelectorAll(".demo").forEach((node) => { node.hidden = Boolean(port); });
-  $("status").textContent = port ? "つながっています" : "実物がなくても試せます";
+  $("status").textContent = port ? "つながっています" : hub ? "トラックボールが抜けています" : "実物がなくても試せます";
   $("connect").textContent = port ? "切る" : "実物につなぐ";
   guide();
   draw();
@@ -228,7 +236,56 @@ $("connect").addEventListener("click", async () => {
   await send("watch 0");
   connect.reader.cancel();
 });
-if (!("serial" in navigator)) $("connect").hidden = true;
+if (hub || !("serial" in navigator)) $("connect").hidden = true;
+
+/* ---- 常駐ソフトごしにつなぐ ---- */
+
+let events = null;
+function follow() {
+  const wanted = hub && !$("settings").hidden && !document.hidden;
+  if (wanted && !events) {
+    events = new EventSource("/api/events");
+    events.onmessage = (event) => received(event.data);
+    events.onerror = () => { port = null; showMode(); $("status").textContent = "常駐ソフトが止まっています"; };
+  } else if (!wanted && events) {
+    events.close();
+    events = null;
+  }
+}
+document.addEventListener("visibilitychange", follow);
+document.addEventListener("pagechange", follow);
+
+if (hub) {
+  port = hub.connected ? "hub" : null;
+  if (hub.values) [state.angle, state.speed, state.scroll] = hub.values;
+  let places = hub.places;
+  const show = () => {
+    $("places").replaceChildren(...places.map((place, i) => {
+      const item = document.createElement("li"), use = document.createElement("button"), remove = document.createElement("button");
+      use.type = remove.type = "button";
+      use.className = remove.className = "plain";
+      use.textContent = `${place.name}にする`;
+      use.addEventListener("click", async () => { for (const name of ["angle", "speed", "scroll"]) await send(`${name} ${place[name]}`); });
+      remove.textContent = "消す";
+      remove.setAttribute("aria-label", `${place.name}を消す`);
+      remove.addEventListener("click", () => save(places.filter((_, n) => n !== i)));
+      item.append(use, remove);
+      return item;
+    }));
+  };
+  const save = async (next) => {
+    try { await api("places", { places: next }); places = next; show(); } catch (error) { $("status").textContent = error.message; }
+  };
+  $("placeForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = $("placeName").value.trim();
+    const { angle, speed, scroll } = state;
+    await save([...places.filter((place) => place.name !== name), { name, angle, speed, scroll }]);
+    event.target.reset();
+  });
+  show();
+  showMode();
+}
 addEventListener("resize", draw);
 state.body = 35;
 showMode();
