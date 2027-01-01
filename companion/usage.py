@@ -5,6 +5,7 @@ import threading
 KEYS = 6
 GAP = 0.012  # ふだんは約 8ms ごとに届く。これより空いたら、動きが抜けたと見る
 CONTINUOUS = 0.05  # これより空いたら、球が止まっていただけと見る
+CLEAR = 6  # ゆっくり動かすと、送る動きがない回があり間が空く。前後ともこの大きさ以上の時だけ数える
 BOUNCE = 0.03  # 離してからこの時間以内の押し直しは、人の指では難しい
 MANY_GAPS, ENOUGH_REPORTS = 0.05, 2000
 
@@ -17,7 +18,7 @@ def empty_day():
 class Usage:
     def __init__(self, path):
         self.path, self.lock = path, threading.Lock()
-        self.last, self.moved, self.released = {}, None, {}
+        self.last, self.moved, self.size, self.released = {}, None, 0, {}
         try:
             self.days = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -29,7 +30,7 @@ class Usage:
         return self.days.setdefault(now.date().isoformat(), empty_day())
 
     def add(self, now, clock, mine, moved, presses):
-        """マウスから 1 回届くごとに呼ぶ。clock は間隔を測るための秒"""
+        """マウスから 1 回届くごとに呼ぶ。clock は間隔を測るための秒、moved は動いた大きさ"""
         with self.lock:
             day, second = self.today(now), now.replace(microsecond=0)
             if self.last.get(mine) != second:
@@ -39,10 +40,10 @@ class Usage:
                 return
             day["presses"] += presses
             if moved:
-                if self.moved is not None and clock - self.moved < CONTINUOUS:
+                if min(self.size, moved) >= CLEAR and clock - self.moved < CONTINUOUS:
                     day["reports"] += 1
                     day["gaps"] += clock - self.moved > GAP
-                self.moved = clock
+                self.moved, self.size = clock, moved
 
     def key(self, now, clock, index, down):
         if not 0 <= index < KEYS:

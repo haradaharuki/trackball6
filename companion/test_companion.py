@@ -135,8 +135,8 @@ class UsageCount(unittest.TestCase):
     def test_one_second_counts_once_and_days_are_separate(self):
         usage = Usage(self.path)
         for minute, mine in ((0, True), (0, True), (0, False)):
-            usage.add(self.now, 0.0, mine, True, int(mine))
-        usage.add(self.now + datetime.timedelta(days=1), 9.0, True, True, 0)
+            usage.add(self.now, 0.0, mine, 10, int(mine))
+        usage.add(self.now + datetime.timedelta(days=1), 9.0, True, 10, 0)
         first, second = usage.days["2027-01-01"], usage.days["2027-01-02"]
         self.assertEqual((first["trackball_seconds"], first["other_seconds"], first["presses"]), (1, 1, 2))
         self.assertEqual(second["trackball_seconds"], 1)
@@ -145,9 +145,16 @@ class UsageCount(unittest.TestCase):
     def test_gaps_ignore_a_resting_ball(self):
         usage = Usage(self.path)
         for clock in (0.0, 0.008, 0.016, 0.032, 2.0, 2.008):
-            usage.add(self.now, clock, True, True, 0)
+            usage.add(self.now, clock, True, 10, 0)
         day = usage.days["2027-01-01"]
         self.assertEqual((day["reports"], day["gaps"]), (4, 1))
+
+    def test_gaps_ignore_slow_movement(self):
+        usage = Usage(self.path)
+        for clock, moved in ((0.0, 10), (0.016, 1), (0.032, 10), (0.040, 10)):
+            usage.add(self.now, clock, True, moved, 0)
+        day = usage.days["2027-01-01"]
+        self.assertEqual((day["reports"], day["gaps"]), (1, 0))
 
     def test_old_record_is_kept(self):
         self.path.write_text('{"2026-12-31": {"trackball_seconds": 7, "other_seconds": 1, "presses": 2}}')

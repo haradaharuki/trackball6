@@ -8,6 +8,7 @@ import ctypes
 import ctypes.wintypes as w
 import datetime
 import json
+import math
 import queue
 import sys
 import threading
@@ -314,7 +315,7 @@ def count(usage, scroll):
                 # ulButtons の下位 16 ビットが押した・離した。押したのは 1 つおきのビット
                 presses = (data.mouse.ulButtons & 0x155).bit_count()
                 mine, x, y = record.DEVICE in names[handle], data.mouse.lLastX, data.mouse.lLastY
-                usage.add(datetime.datetime.now(), time.perf_counter(), mine, bool(x or y), presses)
+                usage.add(datetime.datetime.now(), time.perf_counter(), mine, math.hypot(x, y), presses)
                 if mine:
                     scroll.roll(y)
         elif message == WM_CLOSE:
