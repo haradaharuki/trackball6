@@ -2,6 +2,8 @@
 
 外形は 135 × 35.4mm。ケースは PLA で印刷し、ねじで組み立てる。3D データは [公開していない](../docs/decisions/0003-case-data.md)。
 
+![真上から見た本体。USB が左](../docs/images/top.jpg)
+
 ![上ケースの裏。スイッチ6個の線を1本ずつ付けたところ](wiring.jpg)
 
 ## 部品
