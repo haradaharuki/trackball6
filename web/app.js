@@ -66,7 +66,9 @@ function guide() {
   $("guide").textContent = state.aligning
     ? "球を、画面の上へまっすぐ転がしてください。"
     : port ? "向きを変えて置いたら、ボタンを押して球を上へ転がしてください。"
-    : "本体を回してから球をドラッグすると、カーソルがずれて動きます。下のボタンで直せます。";
+    : Math.abs(((state.angle - state.body + 540) % 360) - 180) > 7
+      ? "このまま球をドラッグすると、カーソルがずれて動きます。下のボタンで直せます。"
+      : "向きが合っています。球をドラッグすると、同じ向きにカーソルが動きます。";
 }
 
 /* ---- 動き ---- */
@@ -114,9 +116,9 @@ ball.addEventListener("keydown", (event) => {
 
 /* ---- 操作 ---- */
 
-$("bodyAngle").addEventListener("input", (event) => { state.body = +event.target.value; draw(); });
+$("bodyAngle").addEventListener("input", (event) => { state.body = +event.target.value; guide(); draw(); });
 for (const name of ["angle", "speed", "scroll"]) {
-  $(name).addEventListener("input", (event) => { state[name] = +event.target.value; draw(); });
+  $(name).addEventListener("input", (event) => { state[name] = +event.target.value; guide(); draw(); });
   $(name).addEventListener("change", () => send(`${name} ${state[name]}`));
 }
 $("align").addEventListener("click", () => {
