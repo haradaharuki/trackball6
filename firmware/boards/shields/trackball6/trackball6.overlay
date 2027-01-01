@@ -5,9 +5,7 @@
  */
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
-#include <behaviors.dtsi>
 #include <dt-bindings/trackball6.h>
-#include <dt-bindings/zmk/keys.h>
 #include <input/processors.dtsi>
 
 / {
@@ -40,8 +38,7 @@
     motion: motion {
         compatible = "trackball6,motion";
         #input-processor-cells = <1>;
-        /* 03 を押しながら転がした時の操作。左右は仮想デスクトップ、上はタスクビュー、下はデスクトップ */
-        bindings = <&kp LC(LG(LEFT))>, <&kp LC(LG(RIGHT))>, <&kp LG(TAB)>, <&kp LG(D)>;
+        /* bindings は、キーの名前が使える config/trackball6.keymap に書く */
     };
 
     sensor_listener: sensor_listener {
@@ -69,6 +66,13 @@
             layers = <1>;
             input-processors = <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 24>;
         };
+    };
+};
+
+/* PC から向きと速さを読み書きする口 */
+&zephyr_udc0 {
+    settings_uart: settings_uart {
+        compatible = "zephyr,cdc-acm-uart";
     };
 };
 

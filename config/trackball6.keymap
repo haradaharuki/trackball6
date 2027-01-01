@@ -1,7 +1,14 @@
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/pointing.h>
+
+/* 03 を押しながら球を転がした時の操作。左、右、上、下の順。
+ * 左右は隣の仮想デスクトップ、上はタスクビュー、下はデスクトップの表示 */
+&motion {
+    bindings = <&kp LC(LG(LEFT))>, <&kp LC(LG(RIGHT))>, <&kp LG(TAB)>, <&kp LG(D)>;
+};
 
 / {
     behaviors {
