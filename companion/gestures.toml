@@ -1,0 +1,15 @@
+# 中クリックを押しながら球を転がした時の操作。
+# アプリに書いていない向きは default を使う。
+# "translate" は、選んだ文に Ctrl＋右クリックを送る（和訳アプリを出す操作）。
+
+[default]
+left = "ctrl+win+left"
+right = "ctrl+win+right"
+up = "win+tab"
+down = "win+d"
+
+# 英語の論文や記事を読む時
+["vivaldi.exe"]
+left = "ctrl+shift+tab"
+right = "ctrl+tab"
+up = "translate"
