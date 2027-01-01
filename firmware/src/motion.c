@@ -40,9 +40,7 @@ void motion_rotate(struct motion_rest *rest, int angle, int percent, int32_t *x,
     *y = take(&rest->y);
 }
 
-int motion_align(struct motion_sum *sum, int32_t x, int32_t y) {
-    sum->x += x;
-    sum->y += y;
+int motion_up_angle(const struct motion_sum *sum) {
     if ((int64_t)sum->x * sum->x + (int64_t)sum->y * sum->y <
         (int64_t)MOTION_ALIGN_COUNTS * MOTION_ALIGN_COUNTS) {
         return -1;
