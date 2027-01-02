@@ -9,6 +9,21 @@ KEYS = [("左クリック", -66, 1, 20, 15), ("右クリック", -66, -16, 20, 1
         ("進む", -45, -17, 31, 16), ("操作", 14, 1, 31, 16), ("スクロール", 14, -17, 31, 16)]
 GESTURE_KEY = 4
 WIDTH, HEIGHT, SCALE = 800, 540, 2.8
+LIST_WIDTH = 500
+# 図の右に出す一覧。球を転がす操作はアプリごとに変わるので、図の中に出す
+OPERATIONS = [
+    ("操作", [("押しながら転がす", "図の青い文字の操作"),
+              ("2回続けて押す", "自動スクロール"),
+              ("　流れている間に転がす", "下で速く、上で遅く"),
+              ("　どれかのボタンを押す", "止まる")]),
+    ("スクロール", [("押しながら転がす", "スクロール"),
+                    ("2回続けて押す", "この図を出す")]),
+    ("スクロールを押しながら", [("進む", "USB が右の置き方にする"),
+                                ("左クリック", "USB が手前の置き方にする"),
+                                ("操作", "USB が左の置き方にする"),
+                                ("右クリック", "離して上へ2、3回転がし、\n止めると、そこが上になる")]),
+    ("スクロール、戻るの順に押しながら", [("左クリック", "書き込みモード。マウスは\n止まり、USB の抜き差しで戻る")]),
+]
 NOTICE = (640, 56)
 BACK, CASE, KEY, BLUE, WHITE = "#f6f7f9", "#33373d", "#4a5059", "#1d4ed8", "#ffffff"
 
@@ -44,8 +59,8 @@ class Overlay:
         root.withdraw()
         root.overrideredirect(True)
         root.attributes("-topmost", True, "-alpha", 0)
-        self.place(WIDTH, HEIGHT)
-        self.canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
+        self.place(WIDTH + LIST_WIDTH, HEIGHT)
+        self.canvas = tk.Canvas(root, width=WIDTH + LIST_WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
         self.canvas.pack()
         root.update_idletasks()
         # 前にあるアプリから入力を奪わず、クリックも下の窓へ通す
@@ -94,10 +109,22 @@ class Overlay:
         self.place(*NOTICE, bottom=True)  # 読んでいる文を隠さない
         self.canvas.create_text(NOTICE[0] / 2, NOTICE[1] / 2, text=text, fill=CASE, font=("Yu Gothic UI", 13, "bold"))
 
+    def list_operations(self):
+        y = 24
+        for title, rows in OPERATIONS:
+            self.canvas.create_text(WIDTH, y, text=title, anchor="nw", fill=BLUE, font=("Yu Gothic UI", 12, "bold"))
+            y += 28
+            for how, result in rows:
+                self.canvas.create_text(WIDTH, y, text=how, anchor="nw", fill=CASE, font=("Yu Gothic UI", 11))
+                self.canvas.create_text(WIDTH + 205, y, text=result, anchor="nw", fill=CASE, font=("Yu Gothic UI", 11, "bold"))
+                y += 26 + 20 * result.count("\n")
+            y += 16
+
     def draw(self, angle, names):
         c, mx, my = self.canvas, WIDTH / 2, HEIGHT / 2
         c.delete("all")
-        self.place(WIDTH, HEIGHT)
+        self.place(WIDTH + LIST_WIDTH, HEIGHT)
+        self.list_operations()
         self.box(-67.5, -17.7, 135, 35.4, angle, CASE)
         self.box(67, -4, 6, 8, angle, CASE)
         for i, (name, x, y, width, height) in enumerate(KEYS):
