@@ -128,6 +128,18 @@ def actions_for(gestures, app):
     return {**gestures["default"], **gestures.get(app, {})}
 
 
+def rolls_of(gestures):
+    """図の一覧に出す、アプリごとの操作"""
+    rolls = []
+    for app in sorted(gestures, key=lambda app: app == "default"):
+        actions = actions_for(gestures, app)
+        words = [f"{word} {actions[d]['name']}" for d, word in
+                 (("left", "左"), ("right", "右"), ("up", "上"), ("down", "下")) if d in actions]
+        rolls.append(("ほかのアプリ" if app == "default" else Path(app).stem.capitalize(),
+                      "\n".join("、".join(words[i:i + 2]) for i in range(0, len(words), 2))))
+    return rolls
+
+
 kernel32.OpenProcess.restype = w.HANDLE
 kernel32.CloseHandle.argtypes = [w.HANDLE]
 kernel32.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
@@ -221,7 +233,7 @@ class Talker:
 
     def show(self, seconds=None):
         names = {d: a["name"] for d, a in actions_for(self.gestures, self.app()).items()}
-        self.overlay.show(self.angle, names, seconds)
+        self.overlay.show(self.angle, names, rolls_of(self.gestures), seconds)
 
     def line(self, words, now):
         if words[:1] == ["values"] and len(words) == 4:

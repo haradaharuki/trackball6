@@ -44,7 +44,7 @@ class FakeOverlay:
     def __init__(self):
         self.calls = []
 
-    def show(self, angle, names, seconds=None):
+    def show(self, angle, names, rolls, seconds=None):
         self.calls.append(("show", angle, names.get("right"), seconds))
 
     def hide(self):
@@ -78,6 +78,11 @@ class Talking(unittest.TestCase):
         self.assertEqual(self.overlay.calls, [("show", 126, "次のタブ", None)])
         self.say("key 4 0", 2.0)
         self.assertEqual(self.overlay.calls[-1], "hide")
+
+    def test_list_has_every_app(self):
+        self.assertEqual(companion.rolls_of(companion.load_gestures()), [
+            ("Vivaldi", "左 前のタブ、右 次のタブ\n上 和訳、下 閉じたタブを戻す"),
+            ("ほかのアプリ", "上 窓の一覧、下 中クリック")])
 
     def test_rolling_first_shows_no_picture(self):
         self.say("key 4 1", 1.0)

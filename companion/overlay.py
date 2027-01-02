@@ -9,6 +9,21 @@ KEYS = [("左クリック", -66, 1, 20, 15), ("右クリック", -66, -16, 20, 1
         ("進む", -45, -17, 31, 16), ("操作", 14, 1, 31, 16), ("スクロール", 14, -17, 31, 16)]
 GESTURE_KEY = 4
 WIDTH, HEIGHT, SCALE = 800, 540, 2.8
+LIST_WIDTH = 500
+# 図の右に出す一覧。球を転がす操作は割り当てで変わるので、出す時に受け取って先頭に足す
+OPERATIONS = [
+    ("操作", [("2回続けて押す", "自動スクロール"),
+              ("　流れている間に転がす", "下で速く、上で遅く"),
+              ("　どれかのボタンを押す", "止まる")]),
+    ("スクロール", [("押しながら転がす", "スクロール"),
+                    ("2回続けて押す", "この図を出す")]),
+    ("スクロールを押しながら", [("進む", "USB が右の置き方にする"),
+                                ("左クリック", "USB が手前の置き方にする"),
+                                ("操作", "USB が左の置き方にする"),
+                                ("右クリック", "離して上へ2、3回転がし、\n止めると、そこが上になる")]),
+    ("スクロール、戻るの順に押しながら", [("左クリック", "書き込みモード。マウスは\n止まり、USB の抜き差しで戻る")]),
+    ("ブラウザで 127.0.0.1:8736 を開く", [("ページ", "設定、的当て、\n操作の割り当て、記録")]),
+]
 NOTICE = (640, 56)
 BACK, CASE, KEY, BLUE, WHITE = "#f6f7f9", "#33373d", "#4a5059", "#1d4ed8", "#ffffff"
 
@@ -26,8 +41,9 @@ class Overlay:
     def __init__(self):
         self.requests = queue.Queue()
 
-    def show(self, angle, names, seconds=None):
-        self.requests.put((angle, names, seconds))
+    def show(self, angle, names, rolls, seconds=None):
+        """names は今のアプリでの操作、rolls は全部のアプリの分で (アプリ, 操作) の並び"""
+        self.requests.put((angle, (names, rolls), seconds))
 
     def notice(self, text, seconds):
         self.requests.put((None, text, seconds))
@@ -44,8 +60,8 @@ class Overlay:
         root.withdraw()
         root.overrideredirect(True)
         root.attributes("-topmost", True, "-alpha", 0)
-        self.place(WIDTH, HEIGHT)
-        self.canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
+        self.place(WIDTH + LIST_WIDTH, HEIGHT)
+        self.canvas = tk.Canvas(root, width=WIDTH + LIST_WIDTH, height=HEIGHT, bg=BACK, highlightthickness=0)
         self.canvas.pack()
         root.update_idletasks()
         # 前にあるアプリから入力を奪わず、クリックも下の窓へ通す
@@ -69,8 +85,8 @@ class Overlay:
             if request is None:
                 self.fade(0)
             else:
-                angle, names, seconds = request
-                self.write(names) if angle is None else self.draw(angle, names)
+                angle, content, seconds = request
+                self.write(content) if angle is None else self.draw(angle, *content)
                 self.fade(0.96)
                 if seconds:
                     self.timer = self.root.after(int(seconds * 1000), self.fade, 0)
@@ -94,10 +110,25 @@ class Overlay:
         self.place(*NOTICE, bottom=True)  # 読んでいる文を隠さない
         self.canvas.create_text(NOTICE[0] / 2, NOTICE[1] / 2, text=text, fill=CASE, font=("Yu Gothic UI", 13, "bold"))
 
-    def draw(self, angle, names):
+    def list_operations(self, rolls):
+        """一覧を書き、下の端の位置を返す"""
+        y = 24
+        for title, rows in [("操作を押しながら転がす", rolls), *OPERATIONS]:
+            self.canvas.create_text(WIDTH, y, text=title, anchor="nw", fill=BLUE, font=("Yu Gothic UI", 12, "bold"))
+            y += 28
+            for how, result in rows:
+                self.canvas.create_text(WIDTH, y, text=how, anchor="nw", fill=CASE, font=("Yu Gothic UI", 11))
+                self.canvas.create_text(WIDTH + 205, y, text=result, anchor="nw", fill=CASE, font=("Yu Gothic UI", 11, "bold"))
+                y += 26 + 20 * result.count("\n")
+            y += 16
+        return y
+
+    def draw(self, angle, names, rolls):
         c, mx, my = self.canvas, WIDTH / 2, HEIGHT / 2
         c.delete("all")
-        self.place(WIDTH, HEIGHT)
+        height = max(HEIGHT, self.list_operations(rolls))
+        c.config(height=height)
+        self.place(WIDTH + LIST_WIDTH, height)
         self.box(-67.5, -17.7, 135, 35.4, angle, CASE)
         self.box(67, -4, 6, 8, angle, CASE)
         for i, (name, x, y, width, height) in enumerate(KEYS):
